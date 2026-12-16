@@ -158,10 +158,75 @@ const requestVerticalTabsRefresh = (plugin: IconizePlugin): void => {
   plugin.app.workspace.trigger('vertical-tabs:request-icon-refresh');
 };
 
+const resolveTabIcon = (
+  plugin: IconizePlugin,
+  filePath: string,
+): { iconName: string; iconColor?: string } | undefined => {
+  const value = plugin.getData()[filePath];
+  if (typeof value === 'string') {
+    return { iconName: value, iconColor: plugin.getIconColor(filePath) };
+  }
+  if (typeof value === 'object' && value) {
+    const iconValue = value as FolderIconObject;
+    if (iconValue.iconName) {
+      return {
+        iconName: iconValue.iconName,
+        iconColor: plugin.getIconColor(filePath),
+      };
+    }
+  }
+
+  for (const rule of customRule.getSortedRules(plugin)) {
+    if (
+      customRule.doesMatchFileType(rule, 'file') &&
+      customRule.doesMatchPath(rule, filePath)
+    ) {
+      return { iconName: rule.icon, iconColor: rule.color };
+    }
+  }
+
+  return undefined;
+};
+
+const usableIconColor = (color?: string | null): string | undefined => {
+  if (!color || color.toLowerCase() === 'none') {
+    return undefined;
+  }
+  return color;
+};
+
+/**
+ * Paints a Vertical Tabs icon slot (must be synchronous).
+ */
+const renderVerticalTabIcon = (
+  plugin: IconizePlugin,
+  filePath: string,
+  iconContainer: HTMLElement,
+): void => {
+  iconContainer.style.color = '';
+
+  const resolved = resolveTabIcon(plugin, filePath);
+  if (!resolved) {
+    iconContainer.removeAttribute('title');
+    return;
+  }
+
+  const color =
+    usableIconColor(resolved.iconColor) ??
+    usableIconColor(plugin.getSettings().iconColor);
+
+  iconContainer.empty();
+  dom.setIconForNode(plugin, resolved.iconName, iconContainer, {
+    color,
+    shouldApplyAllStyles: false,
+  });
+};
+
 export default {
   add,
   update,
   remove,
   getTabLeavesOfFilePath,
   requestVerticalTabsRefresh,
+  renderVerticalTabIcon,
 };

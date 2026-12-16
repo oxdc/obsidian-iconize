@@ -20,6 +20,7 @@ import IconFolderSettingsUI from './settings/ui';
 import StarredInternalPlugin from './internal-plugins/starred';
 import InternalPluginInjector from './@types/internal-plugin-injector';
 import iconTabs from './lib/icon-tabs';
+import iconTabsMenu from './lib/icon-tabs-menu';
 import dom from './lib/util/dom';
 import customRule from './lib/custom-rule';
 import icon from './lib/icon';
@@ -76,6 +77,7 @@ export default class IconizePlugin extends Plugin {
 
   private frontmatterCache = new Set<string>();
   private eventEmitter = new EventEmitter();
+  private iconDataSave: Promise<void> = Promise.resolve();
 
   private iconPackManager: IconPackManager;
 
@@ -133,25 +135,19 @@ export default class IconizePlugin extends Plugin {
     await this.iconPackManager.loadUsedIcons([...usedIconNames]);
 
     // Vertical Tabs sidebar icons (no-op when Vertical Tabs is not installed).
+    // prettier-ignore
     this.registerEvent(
       // @ts-expect-error Vertical Tabs API
-      this.app.workspace.on(
-        'vertical-tabs:render-tab-icon',
+      this.app.workspace.on('vertical-tabs:render-tab-icon',
         (leaf: WorkspaceLeaf, iconEl: HTMLElement) => {
-          if (!this.getSettings().iconInTabsEnabled) return;
-
           // Prefer view state so deferred tabs still resolve a file path.
-          const filePath = leaf.getViewState().state?.file as
-            | string
-            | undefined;
-          if (!filePath || !icon.getByPath(this, filePath)) return;
-
-          void iconTabs.add(this, filePath, iconEl, {
-            iconColor: this.getIconColor(filePath),
-          });
+          const filePath = leaf.getViewState().state?.file as string | undefined;
+          if (!filePath) return;
+          iconTabs.renderVerticalTabIcon(this, filePath, iconEl);
         },
       ),
     );
+    iconTabsMenu.register(this);
 
     this.app.workspace.onLayoutReady(() => {
       this.handleChangeLayout();
@@ -236,6 +232,8 @@ export default class IconizePlugin extends Plugin {
 
     this.registerEvent(
       this.app.workspace.on('file-menu', (menu, file: TFile) => {
+        if ((menu as { isVTMenu?: boolean }).isVTMenu) return;
+
         const addIconMenuItem = (item: MenuItem) => {
           item.setTitle('Change icon');
           item.setIcon('hashtag');
@@ -366,7 +364,7 @@ export default class IconizePlugin extends Plugin {
     });
   }
 
-  private async removeSingleIcon(file: TFile): Promise<void> {
+  public async removeSingleIcon(file: TFile): Promise<void> {
     this.removeFolderIcon(file.path);
     dom.removeIconInPath(file.path);
     IconCache.getInstance().invalidate(file.path);
@@ -937,7 +935,14 @@ export default class IconizePlugin extends Plugin {
   }
 
   async saveIconFolderData(): Promise<void> {
-    await this.saveData(this.data);
+    const write = this.iconDataSave.then(async (): Promise<void> => {
+      await this.saveData(this.data);
+    });
+    this.iconDataSave = write.then(
+      (): void => undefined,
+      (): void => undefined,
+    );
+    await write;
     iconTabs.requestVerticalTabsRefresh(this);
   }
 

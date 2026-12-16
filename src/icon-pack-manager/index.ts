@@ -61,6 +61,13 @@ export class IconPackManager {
       const iconPack = this.lucideIconPack.init();
       this.iconPacks.push(iconPack);
     }
+
+    for (const folder of loadedIconPacks.folders) {
+      const folderName = folder.split('/').pop();
+      if (!this.getIconPackByName(folderName)) {
+        this.iconPacks.push(new IconPack(this.plugin, folderName, true));
+      }
+    }
   }
 
   public async loadAll(): Promise<void> {
@@ -87,7 +94,9 @@ export class IconPackManager {
         continue;
       }
 
-      const iconPack = new IconPack(this.plugin, folderName, true);
+      const existingIconPack = this.getIconPackByName(folderName);
+      const iconPack =
+        existingIconPack ?? new IconPack(this.plugin, folderName, true);
 
       const files = await this.fileManager.getFilesInDirectory(
         `${this.path}/${folderName}`,
@@ -106,7 +115,8 @@ export class IconPackManager {
         }
       }
 
-      if (!this.getIconPackByName(folderName)) {
+      iconPack.setIcons(loadedIcons);
+      if (!existingIconPack) {
         this.iconPacks.push(iconPack);
         logger.info(
           `Loaded icon pack '${folderName}' (amount of icons: ${loadedIcons.length})`,

@@ -93,7 +93,7 @@ export default class IconsPickerModal extends FuzzySuggestModal<any> {
     }
 
     for (const icon of this.plugin.getIconPackManager().allLoadedIconNames) {
-      iconKeys.push(icon);
+      iconKeys.push({ ...icon, displayName: icon.prefix + icon.name });
     }
 
     Object.entries(emoji.shortNames).forEach(([unicode, shortName]) => {

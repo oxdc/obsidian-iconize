@@ -99,11 +99,19 @@ export class FileManager {
   ): Promise<Icon[]> {
     const loadedIcons: Icon[] = [];
     const extraPath = getExtraPath(iconPack.getName());
+    const extraSubPath = extraPath?.split('/').slice(1).join('/');
 
     for (let j = 0; j < files.length; j++) {
       // Checks if the icon pack has an extra path. Also ignores files which do not start
       // with the extra path.
-      if (extraPath && !files[j].name.startsWith(extraPath)) {
+      if (
+        extraPath &&
+        !files[j].name.startsWith(extraPath) &&
+        !(
+          extraSubPath &&
+          files[j].name.split('/').slice(1).join('/').startsWith(extraSubPath)
+        )
+      ) {
         continue;
       }
 
